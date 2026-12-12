@@ -1,0 +1,13 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { readCredential } from './credential';
+
+@Module({ imports: [TypeOrmModule.forRootAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => {
+  const plain = config.get<string>('IS_CRD_PLAIN', 'true') === 'true';
+  const value = (key: string) => readCredential(config.get<string>(key), plain);
+  const mode = String(config.get<string>('NODE_MODE') || 'development').toLowerCase();
+  const dbKey = config.get<string>('DB_NAME') ? 'DB_NAME' : (['prod', 'production'].includes(mode) ? 'DB_NAME_PRODUCTION' : mode === 'test' ? 'DB_NAME_TEST' : 'DB_NAME_DEVELOPMENT');
+  return { type: 'postgres' as const, host: value('DB_HOST') || 'localhost', port: Number(value('DB_PORT') || 5432), username: value('DB_USER'), password: value('DB_PASS'), database: value(dbKey), synchronize: false, logging: false, ssl: config.get<string>('DB_SSL', 'false') === 'true' ? { rejectUnauthorized: false } : false, extra: { max: 12, connectionTimeoutMillis: 10000, idleTimeoutMillis: 10000 } };
+} })] })
+export class DatabaseModule {}

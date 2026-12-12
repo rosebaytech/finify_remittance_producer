@@ -1,0 +1,3 @@
+BEGIN;
+DROP SCHEMA IF EXISTS loan_collection CASCADE;
+COMMIT;

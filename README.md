@@ -274,6 +274,15 @@ The UI runs at `http://localhost:3100` by default. Set
 `NEXT_PUBLIC_API_URL` when the API is hosted somewhere other than
 `http://localhost:5002/finify`.
 
+The Decision Engine workspace uses the governed Credit Policy Service through
+the authenticated producer proxy at `/finify/admin/operations/credit-policy`.
+Set `CREDIT_POLICY_SERVICE_URL` to the service base ending in
+`/creditpolicy/v1`. Local Docker uses the `credit-policy` network alias;
+OIDC-enabled environments must also provide a service credential through
+`CREDIT_POLICY_SERVICE_TOKEN`. The proxy preserves the Finify administrator as
+the maker/checker identity and enforces `credit_rules.read`,
+`credit_rules.make`, and `credit_rules.check` before forwarding requests.
+
 ### Customer and business portal
 
 The mobile-first Next.js portal is in `portal-ui` and runs at

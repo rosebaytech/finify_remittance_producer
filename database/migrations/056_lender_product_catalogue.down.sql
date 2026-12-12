@@ -1,0 +1,3 @@
+BEGIN;
+DROP SCHEMA IF EXISTS lending_product CASCADE;
+COMMIT;

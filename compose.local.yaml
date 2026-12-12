@@ -105,6 +105,10 @@ services:
       ONBOARDING_OTP_DEV_EXPOSE: ${ONBOARDING_OTP_DEV_EXPOSE:-true}
       ONBOARDING_CALLBACK_KEY: ${ONBOARDING_CALLBACK_KEY:-finify-local-onboarding-callback-key-change-me}
       KYC_SERVICE_URL: ${KYC_SERVICE_URL:-http://kyc:5006}
+      LENDER_PRODUCT_SERVICE_URL: ${LENDER_PRODUCT_SERVICE_URL:-http://lender-product:5007}
+      LENDER_PRODUCT_ADMIN_API_KEY: ${LENDER_PRODUCT_ADMIN_API_KEY:-finify-local-lender-product-key-change-me}
+      CALCULATION_SERVICE_URL: ${CALCULATION_SERVICE_URL:-http://calculation-schedule:5008}
+      CALCULATION_API_KEY: ${CALCULATION_API_KEY:-finify-local-calculation-key-change-me}
       ADMIN_MFA_ISSUER: Finify Local Admin
       TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
     healthcheck:
@@ -147,6 +151,64 @@ services:
     environment:
       <<: *local-service-environment
       CREDIT_RULE_ALLOWED_SCHEMAS: public
+
+  lender-product:
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      <<: *local-service-environment
+      LENDER_PRODUCT_HTTP_PORT: "5007"
+      LENDER_PRODUCT_ADMIN_API_KEY: finify-local-lender-product-key-change-me
+
+  calculation-schedule:
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      <<: *local-service-environment
+      CALCULATION_HTTP_PORT: "5008"
+      CALCULATION_API_KEY: finify-local-calculation-key-change-me
+
+  loan-origination:
+    depends_on:
+      postgres: { condition: service_healthy }
+      credit-rules: { condition: service_healthy }
+      lender-product: { condition: service_healthy }
+      calculation-schedule: { condition: service_healthy }
+    environment:
+      <<: *local-service-environment
+      ORIGINATION_HTTP_PORT: "5009"
+      ORIGINATION_API_KEY: finify-local-origination-key-change-me
+      ORIGINATION_IDENTITY_HASH_KEY: finify-local-origination-identity-key-change-me
+      LENDER_PRODUCT_SERVICE_URL: http://lender-product:5007
+      LENDER_PRODUCT_ADMIN_API_KEY: finify-local-lender-product-key-change-me
+      CALCULATION_SERVICE_URL: http://calculation-schedule:5008
+      CALCULATION_API_KEY: finify-local-calculation-key-change-me
+      CREDIT_RULE_SERVICE_URL: http://credit-rules:5005
+      CREDIT_RULE_EVALUATION_API_KEY: finify-local-credit-evaluation-key-change-me
+
+  loan-servicing:
+    depends_on:
+      postgres: { condition: service_healthy }
+      loan-origination: { condition: service_healthy }
+    environment:
+      <<: *local-service-environment
+      SERVICING_HTTP_PORT: "5010"
+      SERVICING_API_KEY: finify-local-servicing-key-change-me
+      ORIGINATION_SERVICE_URL: http://loan-origination:5009
+      ORIGINATION_API_KEY: finify-local-origination-key-change-me
+      CALCULATION_SERVICE_URL: http://calculation-schedule:5008
+      CALCULATION_API_KEY: finify-local-calculation-key-change-me
+
+  loan-collection:
+    depends_on:
+      postgres: { condition: service_healthy }
+      loan-servicing: { condition: service_healthy }
+    environment:
+      <<: *local-service-environment
+      COLLECTION_HTTP_PORT: "5011"
+      COLLECTION_API_KEY: finify-local-collection-key-change-me
+      SERVICING_SERVICE_URL: http://loan-servicing:5010
+      SERVICING_API_KEY: finify-local-servicing-key-change-me
 
   kyc:
     depends_on:

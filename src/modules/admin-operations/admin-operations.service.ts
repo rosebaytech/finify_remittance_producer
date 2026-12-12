@@ -9,12 +9,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { connect } from 'node:net';
+import { randomUUID } from 'node:crypto';
 import { REDIS_CONNECTION } from '@config/constants';
 import { decrypt } from '@helpers/cipher';
 import { ChargeService } from '../transaction/charge.service';
 import { CommissionService } from '../transaction/commission.service';
 
-type Upstream = 'credit' | 'accounting' | 'kyc';
+type Upstream = 'credit' | 'creditPolicy' | 'accounting' | 'kyc' | 'lenderProduct' | 'calculation';
 
 @Injectable()
 export class AdminOperationsService {
@@ -28,7 +29,7 @@ export class AdminOperationsService {
 
   async systemPulse() {
     const checkedAt = new Date().toISOString();
-    const creditUrl = this.config.get<string>('CREDIT_RULE_SERVICE_URL') || 'http://127.0.0.1:5005';
+    const creditPolicyUrl = this.config.get<string>('CREDIT_POLICY_SERVICE_URL') || 'http://127.0.0.1:3000/creditpolicy/v1';
     const accountingUrl = this.config.get<string>('ACCOUNTING_SERVICE_URL') || 'http://127.0.0.1:5004';
     const consumerUrl = this.config.get<string>('CONSUMER_SERVICE_URL') || 'http://127.0.0.1:5003';
     const mockMerchantUrl = this.config.get<string>('MOCK_MERCHANT_SERVICE_URL') || 'http://127.0.0.1:5010';
@@ -39,7 +40,6 @@ export class AdminOperationsService {
     const kongStatusUrl = this.config.get<string>('KONG_STATUS_URL') || 'http://127.0.0.1:8100/status';
     const accountingKey = this.config.get<string>('ACCOUNTING_ADMIN_API_KEY') || '';
     const integrationKey = this.config.get<string>('INTEGRATION_ADMIN_API_KEY') || '';
-    const creditKey = this.config.get<string>('CREDIT_RULE_ADMIN_API_KEY') || '';
     const kycKey = this.config.get<string>('KYC_ADMIN_API_KEY') || '';
     const minioProtocol = String(this.config.get<string>('MINIO_USE_SSL') || 'false') === 'true'
       ? 'https'
@@ -61,7 +61,7 @@ export class AdminOperationsService {
       this.checkHttp('admin-ui', 'Admin UI', 'Command and control interface', 'APPLICATION', adminUiUrl),
       this.checkHttp('portal-ui', 'Customer & business portal', 'Responsive wallet and payment experience', 'APPLICATION', portalUiUrl),
       this.checkHttp('consumer', 'Consumer service', 'Authenticated merchant integration readiness', 'APPLICATION', `${consumerUrl.replace(/\/+$/, '')}/v1/merchant-integrations/source-fields`, { 'x-admin-api-key': integrationKey }, false),
-      this.checkHttp('credit-rules', 'Credit rules', 'Authenticated policy administration readiness', 'APPLICATION', `${creditUrl.replace(/\/+$/, '')}/v1/credit-rule-masters?limit=1`, { 'x-api-key': creditKey, 'x-actor-id': 'system-pulse' }, false),
+      this.checkHttp('credit-rules', 'Credit policy engine', 'Governed policy administration and decision readiness', 'APPLICATION', `${creditPolicyUrl.replace(/\/+$/, '')}/health`, this.creditPolicyHeaders('system-pulse', 'GET'), false),
       this.checkHttp('accounting', 'Accounting service', 'Authenticated ledger administration readiness', 'APPLICATION', `${accountingUrl.replace(/\/+$/, '')}/v1/accounting/configurations`, { 'x-admin-api-key': accountingKey }, false),
       this.checkHttp('kyc', 'KYC service', 'Authenticated identity-case readiness', 'APPLICATION', `${kycUrl.replace(/\/+$/, '')}/cases?limit=1`, { 'x-admin-api-key': kycKey, 'x-actor-id': 'system-pulse' }, false),
       this.checkHttp('kyc-ocr', 'KYC OCR worker', 'Document OCR and biometric face comparison', 'APPLICATION', `${kycOcrUrl.replace(/\/+$/, '')}/health`),
@@ -1466,11 +1466,18 @@ export class AdminOperationsService {
     query: Record<string, unknown>,
     body: unknown,
     actor: string,
+    forwardedHeaders: Record<string, string | string[] | undefined> = {},
   ) {
     const cleanPath = path.replace(/^\/+/, '');
     if (cleanPath.includes('..')) throw new BadRequestException('Invalid integration path');
     const base = upstream === 'credit'
       ? this.config.get<string>('CREDIT_RULE_SERVICE_URL') || 'http://127.0.0.1:5005'
+      : upstream === 'creditPolicy'
+        ? this.config.get<string>('CREDIT_POLICY_SERVICE_URL') || 'http://127.0.0.1:3000/creditpolicy/v1'
+      : upstream === 'lenderProduct'
+        ? this.config.get<string>('LENDER_PRODUCT_SERVICE_URL') || 'http://127.0.0.1:5007'
+      : upstream === 'calculation'
+        ? this.config.get<string>('CALCULATION_SERVICE_URL') || 'http://127.0.0.1:5008'
       : upstream === 'accounting'
         ? this.config.get<string>('ACCOUNTING_SERVICE_URL') || 'http://127.0.0.1:5004'
         : this.config.get<string>('KYC_SERVICE_URL') || 'http://127.0.0.1:5006';
@@ -1484,6 +1491,22 @@ export class AdminOperationsService {
       const key = this.config.get<string>('CREDIT_RULE_ADMIN_API_KEY');
       if (key) headers['x-api-key'] = key;
       headers['x-actor-id'] = actor;
+    } else if (upstream === 'creditPolicy') {
+      Object.assign(headers, this.creditPolicyHeaders(actor, method, cleanPath));
+      const requestId = this.singleHeader(forwardedHeaders['x-request-id']) || randomUUID();
+      headers['x-request-id'] = requestId;
+      if (!['GET', 'HEAD'].includes(method.toUpperCase())) {
+        headers['idempotency-key'] = this.singleHeader(forwardedHeaders['idempotency-key']) || requestId;
+      }
+    } else if (upstream === 'lenderProduct') {
+      const key = this.config.get<string>('LENDER_PRODUCT_ADMIN_API_KEY');
+      if (key) headers['x-api-key'] = key;
+      headers['x-actor-id'] = actor;
+    } else if (upstream === 'calculation') {
+      const key = this.config.get<string>('CALCULATION_API_KEY');
+      if (key) headers['x-api-key'] = key;
+      headers['idempotency-key'] = this.singleHeader(forwardedHeaders['idempotency-key']) || randomUUID();
+      headers['x-correlation-id'] = this.singleHeader(forwardedHeaders['x-correlation-id']) || randomUUID();
     } else if (upstream === 'accounting') {
       const key = this.config.get<string>('ACCOUNTING_ADMIN_API_KEY');
       if (key) headers['x-admin-api-key'] = key;
@@ -1509,7 +1532,28 @@ export class AdminOperationsService {
     let payload: unknown = null;
     try { payload = text ? JSON.parse(text) : null; } catch { payload = { message: text }; }
     if (!response.ok) throw new HttpException(payload, response.status);
+    if (upstream === 'creditPolicy' && payload && typeof payload === 'object' && 'data' in payload) {
+      return (payload as { data: unknown }).data;
+    }
     return payload;
+  }
+
+  private creditPolicyHeaders(actor: string, method: string, path = '') {
+    const headers: Record<string, string> = { 'x-subject-id': actor };
+    const token = this.config.get<string>('CREDIT_POLICY_SERVICE_TOKEN');
+    if (token) headers.authorization = `Bearer ${token}`;
+    const read = ['GET', 'HEAD'].includes(method.toUpperCase());
+    const checker = /(?:^|\/)(?:approve|reject)(?:\/|$)/i.test(path);
+    headers['x-roles'] = read
+      ? 'policy-viewer,policy-auditor,integration-admin'
+      : checker
+        ? 'policy-checker,integration-admin'
+        : 'policy-maker,integration-admin';
+    return headers;
+  }
+
+  private singleHeader(value: string | string[] | undefined) {
+    return Array.isArray(value) ? value[0] : value;
   }
 
   async proxyKycDocument(

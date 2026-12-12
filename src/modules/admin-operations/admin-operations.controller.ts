@@ -392,6 +392,80 @@ export class AdminOperationsController {
     );
   }
 
+  @All('credit-policy/*path')
+  @RequirePermissions('credit_rules.read')
+  creditPolicy(
+    @Param('path') path: string | string[],
+    @Req() request: AdminRequest,
+    @Query() query: Record<string, unknown>,
+    @Body() body: unknown,
+  ) {
+    const cleanPath = Array.isArray(path) ? path.join('/') : path;
+    if (!['GET', 'HEAD'].includes(request.method.toUpperCase())) {
+      const required = /(?:^|\/)(?:approve|reject)(?:\/|$)/i.test(cleanPath)
+        ? 'credit_rules.check'
+        : 'credit_rules.make';
+      if (!request.user.roles?.includes('super_admin')
+        && !request.user.permissions?.includes(required)) {
+        throw new ForbiddenException(`${required} permission is required`);
+      }
+    }
+    return this.operations.proxy(
+      'creditPolicy',
+      cleanPath,
+      request.method,
+      query,
+      body,
+      request.user.username,
+      request.headers,
+    );
+  }
+
+  @Post('loan-products/simulate')
+  @RequirePermissions('credit_commercial.simulate')
+  simulateLoanProduct(
+    @Body() body: unknown,
+    @Req() request: AdminRequest,
+  ) {
+    return this.operations.proxy(
+      'calculation',
+      'v1/schedules/calculate',
+      'POST',
+      {},
+      body,
+      request.user.username,
+      request.headers,
+    );
+  }
+
+  @All('loan-products/catalogue/*path')
+  @RequirePermissions('credit_commercial.read')
+  loanProductCatalogue(
+    @Param('path') path: string | string[],
+    @Req() request: AdminRequest,
+    @Query() query: Record<string, unknown>,
+    @Body() body: unknown,
+  ) {
+    const cleanPath = Array.isArray(path) ? path.join('/') : path;
+    if (!['GET', 'HEAD'].includes(request.method.toUpperCase())) {
+      const checkerAction = /(?:approve|activate|retire)(?:\/|$)/i.test(cleanPath);
+      const required = checkerAction ? 'credit_commercial.check' : 'credit_commercial.make';
+      if (!request.user.roles?.includes('super_admin')
+        && !request.user.permissions?.includes(required)) {
+        throw new ForbiddenException(`${required} permission is required`);
+      }
+    }
+    return this.operations.proxy(
+      'lenderProduct',
+      `v1/${cleanPath}`,
+      request.method,
+      query,
+      body,
+      request.user.username,
+      request.headers,
+    );
+  }
+
   @All('accounting/*path')
   @RequirePermissions('accounting.read')
   accounting(

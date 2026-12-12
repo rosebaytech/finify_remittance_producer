@@ -1,0 +1,2 @@
+import { CanActivate,ExecutionContext,Injectable,UnauthorizedException } from '@nestjs/common';import { ConfigService } from '@nestjs/config';
+@Injectable() export class ApiKeyGuard implements CanActivate{constructor(private c:ConfigService){}canActivate(x:ExecutionContext){const expected=this.c.get<string>('SERVICING_API_KEY');if(!expected&&String(this.c.get('NODE_MODE')||'development')!=='production')return true;const actual=x.switchToHttp().getRequest().headers['x-api-key'];if(!expected||actual!==expected)throw new UnauthorizedException('Invalid API key');return true;}}

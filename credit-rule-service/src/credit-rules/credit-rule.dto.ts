@@ -207,6 +207,10 @@ export class CreditDecisionInputsDto {
   @Type(() => Number) @IsNumber() @Min(0) @Max(10) churnBand: number;
   @IsBoolean() dormantAfterAllocation: boolean;
   @IsBoolean() schoolAggregatorTermPaid: boolean;
+  @IsOptional() @IsBoolean() sameNinDifferentMobile?: boolean;
+  @IsOptional() @IsBoolean() sameMobileDifferentNin?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) applicationsToday?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) applications30Days?: number;
 }
 
 export class ManualReviewRecommendationDto {

@@ -1,0 +1,3 @@
+import { createDecipheriv } from 'node:crypto';
+const legacyKey='3zTvzr3p67VC61jmV54rIYu1545x4TlY',legacyIv='60iP0h6vJoEa';
+export function readCredential(value:string|undefined,plain:boolean){if(!value||plain)return value??'';try{const e=JSON.parse(value) as {content:string;tag:string};const d=createDecipheriv('aes-256-gcm',process.env.CREDENTIAL_ENCRYPTION_KEY||legacyKey,process.env.CREDENTIAL_ENCRYPTION_IV||legacyIv);d.setAuthTag(Buffer.from(e.tag,'hex'));return d.update(e.content,'hex','utf8')+d.final('utf8');}catch{throw new Error('Unable to decrypt a database credential');}}

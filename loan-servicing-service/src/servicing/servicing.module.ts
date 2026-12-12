@@ -1,0 +1,2 @@
+import { Module } from '@nestjs/common';import { ApiKeyGuard } from '../common/api-key.guard';import { CalculationClient,OriginationClient } from './origination.client';import { ServicingController } from './servicing.controller';import { ServicingService } from './servicing.service';
+@Module({controllers:[ServicingController],providers:[ServicingService,OriginationClient,CalculationClient,ApiKeyGuard]})export class ServicingModule{}

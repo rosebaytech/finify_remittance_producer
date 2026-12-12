@@ -69,6 +69,10 @@ import OnboardingChannelWorkspace from '../features/onboarding-channel/Onboardin
 import type { ChannelAdminRequest } from '../features/onboarding-channel/OnboardingChannelWorkspace';
 import CreditCommercialWorkspace from '../features/credit-commercial/CreditCommercialWorkspace';
 import type { CreditCommercialRequest } from '../features/credit-commercial/CreditCommercialWorkspace';
+import CreditPolicyWorkspace from '../features/credit-policy/CreditPolicyWorkspace';
+import type { CreditPolicyRequest } from '../features/credit-policy/CreditPolicyWorkspace';
+import LoanProductStudio from '../features/loan-products/LoanProductStudio';
+import type { LoanProductRequest } from '../features/loan-products/LoanProductStudio';
 import { sessionFetch } from '../lib/session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5002/finify';
@@ -381,6 +385,7 @@ const navigation = [
     label: 'CREDIT',
     items: [
       { id: 'credit', label: 'Decision engine', icon: Workflow, signal: true },
+      { id: 'loan-products', label: 'Loan product studio', icon: SlidersHorizontal, required: ['credit_commercial.read'] },
       { id: 'loans', label: 'Lending commercial', icon: CircleDollarSign, required: ['credit_commercial.read'] },
       { id: 'collections', label: 'EMI & collections', icon: Clock3 },
       { id: 'funders', label: 'Funders & banks', icon: Landmark },
@@ -1999,7 +2004,8 @@ function ModuleWorkspace({
   if (moduleId === 'kyc') return <KycWorkspace token={token} profile={profile} />;
   if (moduleId === 'onboarding') return <OnboardingJourneyExperience token={token} profile={profile} />;
   if (moduleId === 'onboarding-channels') return <OnboardingChannelExperience token={token} profile={profile} />;
-  if (moduleId === 'credit') return <CreditWorkspace token={token} />;
+  if (moduleId === 'credit') return <CreditPolicyExperience token={token} profile={profile} />;
+  if (moduleId === 'loan-products') return <LoanProductExperience token={token} profile={profile} />;
   if (moduleId === 'loans') return <CreditCommercialExperience token={token} profile={profile} />;
   if (moduleId === 'charges') {
     return <PricingFlowExperience token={token} profile={profile} initialFocus="charge" />;
@@ -2064,6 +2070,22 @@ function CreditCommercialExperience({token,profile}:{token:string;profile:AdminP
       adminRequest<T>(route,token,init),[token],
   );
   return <CreditCommercialWorkspace request={request} profile={profile}/>;
+}
+
+function LoanProductExperience({token,profile}:{token:string;profile:AdminProfile}) {
+  const request: LoanProductRequest = useCallback(
+    async <T,>(route:string,init?:{method?:string;body?:unknown;headers?:Record<string,string>}):Promise<T> =>
+      adminRequest<T>(route,token,init),[token],
+  );
+  return <LoanProductStudio request={request} profile={profile}/>;
+}
+
+function CreditPolicyExperience({token,profile}:{token:string;profile:AdminProfile}) {
+  const request: CreditPolicyRequest = useCallback(
+    async <T,>(route:string,init?:{method?:string;body?:unknown;headers?:Record<string,string>}):Promise<T> =>
+      adminRequest<T>(route,token,init),[token],
+  );
+  return <CreditPolicyWorkspace request={request} profile={profile}/>;
 }
 
 function PricingFlowExperience({
@@ -3062,6 +3084,8 @@ function TransactionDetailTable({ columns, rows, empty }: { columns: string[]; r
   );
 }
 
+// Retained for one release as an internal migration reference; it is no longer routed.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function CreditWorkspace({ token }: { token: string }) {
   const [masters, setMasters] = useState<CreditMaster[]>([]);
   const [rules, setRules] = useState<Array<Record<string, unknown>>>([]);

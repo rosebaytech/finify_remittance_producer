@@ -44,6 +44,11 @@ describe('AdminOperationsController pricing flow permissions', () => {
     expect(permissionsFor('transaction')).toEqual(['transactions.read']);
   });
 
+  it('protects both legacy and governed policy proxies with credit permissions', () => {
+    expect(permissionsFor('credit')).toEqual(['credit_rules.read']);
+    expect(permissionsFor('creditPolicy')).toEqual(['credit_rules.read']);
+  });
+
   it('uses maker, checker, and simulation privileges independently', () => {
     expect(permissionsFor('createPricingRuleFlow')).toEqual([
       'pricing_rules.make',

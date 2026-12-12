@@ -1,0 +1,173 @@
+services:
+  lender-product:
+    build:
+      context: ./lender-product-service
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_MODE: ${NODE_MODE:-development}
+      NODE_ENV: ${NODE_MODE:-development}
+      LENDER_PRODUCT_HTTP_PORT: 5007
+      LENDER_PRODUCT_ADMIN_API_KEY: ${LENDER_PRODUCT_ADMIN_API_KEY:-}
+    expose:
+      - "5007"
+    ports:
+      - "${LENDER_PRODUCT_HTTP_PORT:-5007}:5007"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - require('http').get('http://localhost:5007/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  calculation-schedule:
+    build:
+      context: ./calculation-schedule-service
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_MODE: ${NODE_MODE:-development}
+      NODE_ENV: ${NODE_MODE:-development}
+      CALCULATION_HTTP_PORT: 5008
+      CALCULATION_API_KEY: ${CALCULATION_API_KEY:-}
+    expose:
+      - "5008"
+    ports:
+      - "${CALCULATION_HTTP_PORT:-5008}:5008"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - require('http').get('http://localhost:5008/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  loan-origination:
+    build:
+      context: ./loan-origination-service
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_MODE: ${NODE_MODE:-development}
+      NODE_ENV: ${NODE_MODE:-development}
+      ORIGINATION_HTTP_PORT: 5009
+      ORIGINATION_API_KEY: ${ORIGINATION_API_KEY:-}
+      ORIGINATION_IDENTITY_HASH_KEY: ${ORIGINATION_IDENTITY_HASH_KEY:-}
+      CREDIT_RULE_SERVICE_URL: http://credit-rules:5005
+      CREDIT_RULE_EVALUATION_API_KEY: ${CREDIT_RULE_EVALUATION_API_KEY:-}
+      LENDER_PRODUCT_SERVICE_URL: http://lender-product:5007
+      LENDER_PRODUCT_ADMIN_API_KEY: ${LENDER_PRODUCT_ADMIN_API_KEY:-}
+      CALCULATION_SERVICE_URL: http://calculation-schedule:5008
+      CALCULATION_API_KEY: ${CALCULATION_API_KEY:-}
+    depends_on:
+      credit-rules:
+        condition: service_healthy
+      lender-product:
+        condition: service_healthy
+      calculation-schedule:
+        condition: service_healthy
+    expose:
+      - "5009"
+    ports:
+      - "${ORIGINATION_HTTP_PORT:-5009}:5009"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - require('http').get('http://localhost:5009/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  loan-servicing:
+    build:
+      context: ./loan-servicing-service
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_MODE: ${NODE_MODE:-development}
+      NODE_ENV: ${NODE_MODE:-development}
+      SERVICING_HTTP_PORT: 5010
+      SERVICING_API_KEY: ${SERVICING_API_KEY:-}
+      ORIGINATION_SERVICE_URL: http://loan-origination:5009
+      ORIGINATION_API_KEY: ${ORIGINATION_API_KEY:-}
+      CALCULATION_SERVICE_URL: http://calculation-schedule:5008
+      CALCULATION_API_KEY: ${CALCULATION_API_KEY:-}
+    depends_on:
+      loan-origination:
+        condition: service_healthy
+      calculation-schedule:
+        condition: service_healthy
+    expose:
+      - "5010"
+    ports:
+      - "${SERVICING_HTTP_PORT:-5010}:5010"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - require('http').get('http://localhost:5010/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  loan-collection:
+    build:
+      context: ./loan-collection-service
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_MODE: ${NODE_MODE:-development}
+      NODE_ENV: ${NODE_MODE:-development}
+      COLLECTION_HTTP_PORT: 5011
+      COLLECTION_API_KEY: ${COLLECTION_API_KEY:-}
+      SERVICING_SERVICE_URL: http://loan-servicing:5010
+      SERVICING_API_KEY: ${SERVICING_API_KEY:-}
+    depends_on:
+      loan-servicing:
+        condition: service_healthy
+    expose:
+      - "5011"
+    ports:
+      - "${COLLECTION_HTTP_PORT:-5011}:5011"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - require('http').get('http://localhost:5011/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s

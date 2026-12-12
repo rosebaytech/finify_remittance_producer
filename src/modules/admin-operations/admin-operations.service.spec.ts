@@ -1,6 +1,50 @@
 import { AdminOperationsService } from './admin-operations.service';
 
 describe('AdminOperationsService system pulse', () => {
+  it('proxies governed credit-policy writes with identity, roles, idempotency, and envelope unwrapping', async () => {
+    const service = new AdminOperationsService(
+      {} as any,
+      {
+        get: jest.fn((key: string) => key === 'CREDIT_POLICY_SERVICE_URL'
+          ? 'http://credit-policy:3000/creditpolicy/v1'
+          : undefined),
+      } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      text: async () => JSON.stringify({ status: 'SUCCESS', data: { id: 'policy-1' }, error: null }),
+    }) as jest.Mock;
+    try {
+      await expect(service.proxy(
+        'creditPolicy',
+        'policy-sets',
+        'POST',
+        {},
+        { name: 'Policy' },
+        'maker.user',
+        { 'idempotency-key': 'stable-request-key' },
+      )).resolves.toEqual({ id: 'policy-1' });
+      expect(global.fetch).toHaveBeenCalledWith(
+        new URL('http://credit-policy:3000/creditpolicy/v1/policy-sets'),
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            'x-subject-id': 'maker.user',
+            'x-roles': 'policy-maker,integration-admin',
+            'idempotency-key': 'stable-request-key',
+          }),
+        }),
+      );
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   it('summarizes every application and dependency independently', async () => {
     const service = new AdminOperationsService(
       { query: jest.fn().mockResolvedValue([{ database_key_configured: false, model: 'gpt-5.6-sol' }]) } as any,

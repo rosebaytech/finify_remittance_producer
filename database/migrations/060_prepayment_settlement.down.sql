@@ -1,0 +1,13 @@
+BEGIN;
+DROP FUNCTION IF EXISTS loan_account.complete_settlement(jsonb,jsonb);
+DROP FUNCTION IF EXISTS loan_account.issue_settlement_quote(jsonb,jsonb);
+DROP FUNCTION IF EXISTS loan_account.apply_term_reduction_prepayment(jsonb,jsonb);
+DROP TABLE IF EXISTS loan_account.settlement_quotes;
+DROP TABLE IF EXISTS loan_account.prepayments;
+ALTER TABLE loan_account.repayments DROP CONSTRAINT IF EXISTS repayments_source_check;
+ALTER TABLE loan_account.repayments ADD CONSTRAINT repayments_source_check CHECK(source IN('MANUAL','AUTO_DEBIT','RECOVERY'));
+ALTER TABLE loan_account.instalments DROP CONSTRAINT IF EXISTS instalments_account_schedule_number_key;
+ALTER TABLE loan_account.instalments DROP COLUMN IF EXISTS superseded_at,DROP COLUMN IF EXISTS schedule_source,DROP COLUMN IF EXISTS schedule_version;
+ALTER TABLE loan_account.instalments ADD CONSTRAINT instalments_account_id_instalment_number_key UNIQUE(account_id,instalment_number);
+ALTER TABLE loan_account.accounts DROP COLUMN IF EXISTS latest_calculation_snapshot,DROP COLUMN IF EXISTS current_schedule_version;
+COMMIT;
