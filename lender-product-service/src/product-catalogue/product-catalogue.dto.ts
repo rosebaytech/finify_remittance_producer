@@ -20,6 +20,8 @@ import {
 export enum ProductFamilyCode {
   HPA = 'HPA',
   CONSUMER_CASH = 'CONSUMER_CASH',
+  SCHOOL_FEES = 'SCHOOL_FEES',
+  LPG_FINANCE = 'LPG_FINANCE',
   PURPOSE_FINANCE = 'PURPOSE_FINANCE',
   SME_TERM = 'SME_TERM',
   INVOICE_FINANCE = 'INVOICE_FINANCE',
@@ -32,15 +34,19 @@ export enum CalculationStrategy {
   REDUCING_BALANCE = 'REDUCING_BALANCE',
   FLAT = 'FLAT',
   ZERO_INTEREST = 'ZERO_INTEREST',
+  SIMPLE_INTEREST = 'SIMPLE_INTEREST',
 }
 
 export enum InstalmentMethod {
   EQUAL_INSTALMENT = 'EQUAL_INSTALMENT',
   EQUAL_PRINCIPAL = 'EQUAL_PRINCIPAL',
+  INTEREST_ONLY = 'INTEREST_ONLY',
+  BULLET = 'BULLET',
 }
 
 export enum QuotePeriod {
   DAILY = 'DAILY',
+  WEEKLY = 'WEEKLY',
   MONTHLY = 'MONTHLY',
   ANNUAL = 'ANNUAL',
 }
@@ -51,6 +57,8 @@ export enum RepaymentFrequency {
   FORTNIGHTLY = 'FORTNIGHTLY',
   MONTHLY = 'MONTHLY',
   QUARTERLY = 'QUARTERLY',
+  SEMI_MONTHLY = 'SEMI_MONTHLY',
+  ANNUAL = 'ANNUAL',
 }
 
 export class CreateBankDto {
@@ -69,7 +77,7 @@ export class CreateProductDto {
 }
 
 export class CalculationConfigurationDto {
-  @IsString() @Matches(/^HPA_TERM_V[0-9]+$/) formulaVersion: string;
+  @IsString() @Matches(/^(HPA_TERM|TERM_LOAN)_V[0-9]+$/) formulaVersion: string;
   @IsEnum(CalculationStrategy) strategy: CalculationStrategy;
   @IsEnum(InstalmentMethod) instalmentMethod: InstalmentMethod;
   @IsEnum(QuotePeriod) quotePeriod: QuotePeriod;
@@ -81,6 +89,7 @@ export class CalculationConfigurationDto {
   @IsNumberString() maximumBalloonPercentage: string;
   @IsString() @IsNotEmpty() dayCountConvention: string;
   @IsString() @IsNotEmpty() roundingMode: string;
+  @IsOptional() @IsInt() @Min(0) @Max(600) interestFreeInstalments?: number;
 }
 
 export class PolicyVersionReferencesDto {
@@ -95,10 +104,12 @@ export class PolicyVersionReferencesDto {
 }
 
 export class ProductVersionConfigurationDto {
-  @ValidateNested() @Type(() => CalculationConfigurationDto)
+  @ValidateNested()
+  @Type(() => CalculationConfigurationDto)
   calculation: CalculationConfigurationDto;
 
-  @ValidateNested() @Type(() => PolicyVersionReferencesDto)
+  @ValidateNested()
+  @Type(() => PolicyVersionReferencesDto)
   policyVersions: PolicyVersionReferencesDto;
 
   @IsObject() walletRouting: Record<string, unknown>;
@@ -108,7 +119,8 @@ export class ProductVersionConfigurationDto {
 export class CreateProductVersionDto {
   @IsDateString() effectiveFrom: string;
   @IsOptional() @IsDateString() effectiveTo?: string;
-  @ValidateNested() @Type(() => ProductVersionConfigurationDto)
+  @ValidateNested()
+  @Type(() => ProductVersionConfigurationDto)
   configuration: ProductVersionConfigurationDto;
 }
 

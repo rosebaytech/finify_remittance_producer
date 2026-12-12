@@ -5,10 +5,10 @@ version hierarchy. It owns commercial product configuration and does not own
 credit decisions, customer applications, loan balances, wallet balances, or
 accounting journals.
 
-## First implementation slice
+## Implemented term-product scope
 
 - country-scoped financing banks;
-- HPA and future product-family catalogue;
+- HPA, consumer cash, school-fee, LPG/purpose, and SME term products;
 - bank/currency-specific products;
 - immutable versioned calculation and policy composition;
 - explicit binding to an immutable Calculation and Schedule formula version;
@@ -16,7 +16,12 @@ accounting journals.
 - transition history and a transactional outbox;
 - versioned REST API and Swagger documentation.
 
-Apply migration `056_lender_product_catalogue.sql`, then run:
+Invoice, dealer, stock, and revolving families remain visible in the catalogue,
+but activation with a term-loan formula is deliberately rejected until their
+facility, drawdown, borrowing-base, and redraw engines are deployed.
+
+Apply migrations `056_lender_product_catalogue.sql` and
+`064_universal_term_loan_configuration.sql`, then run:
 
 ```bash
 npm install
