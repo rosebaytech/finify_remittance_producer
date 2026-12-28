@@ -91,7 +91,7 @@ jobs:
             dockerfile: ./loan-collection-service/Dockerfile
             target: runtime
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}
       - uses: docker/setup-buildx-action@v3
@@ -137,7 +137,7 @@ jobs:
             context: ./portal-ui
             dockerfile: ./portal-ui/Dockerfile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}
       - uses: docker/setup-buildx-action@v3
