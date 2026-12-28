@@ -21,7 +21,7 @@
     "@types/react-dom": "latest",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.2.11",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "brace-expansion": "5.0.8",
