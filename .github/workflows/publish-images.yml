@@ -5,7 +5,6 @@ on:
     workflows: [Finify CI]
     types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,18 +16,26 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.release.outputs.sha }}
     steps:
       - id: release
         env:
-          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          STAGING_PUBLIC_API_URL: ${{ vars.STAGING_PUBLIC_API_URL }}
+          PRODUCTION_PUBLIC_API_URL: ${{ vars.PRODUCTION_PUBLIC_API_URL }}
+          STAGING_TURNSTILE_SITE_KEY: ${{ vars.STAGING_TURNSTILE_SITE_KEY }}
+          PRODUCTION_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_TURNSTILE_SITE_KEY }}
         run: |
-          test -n "$PUBLIC_API_URL" || { echo "Configure repository variable PUBLIC_API_URL" >&2; exit 1; }
-          case "$PUBLIC_API_URL" in https://*) ;; *) echo "PUBLIC_API_URL must use HTTPS" >&2; exit 1;; esac
+          for variable in STAGING_PUBLIC_API_URL PRODUCTION_PUBLIC_API_URL; do
+            eval "value=\${$variable}"
+            test -n "$value" || { echo "Configure repository variable $variable" >&2; exit 1; }
+            case "$value" in https://*/finify) ;; *) echo "$variable must use HTTPS and end in /finify" >&2; exit 1;; esac
+          done
+          test -n "$STAGING_TURNSTILE_SITE_KEY" || { echo "Configure repository variable STAGING_TURNSTILE_SITE_KEY" >&2; exit 1; }
+          test -n "$PRODUCTION_TURNSTILE_SITE_KEY" || { echo "Configure repository variable PRODUCTION_TURNSTILE_SITE_KEY" >&2; exit 1; }
           echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
 
   build:
@@ -63,13 +70,25 @@ jobs:
             context: ./kyc-ocr-service
             dockerfile: ./kyc-ocr-service/Dockerfile
             target: ''
-          - image: admin-ui
-            context: ./admin-ui
-            dockerfile: ./admin-ui/Dockerfile
+          - image: lender-product
+            context: ./lender-product-service
+            dockerfile: ./lender-product-service/Dockerfile
             target: runtime
-          - image: portal-ui
-            context: ./portal-ui
-            dockerfile: ./portal-ui/Dockerfile
+          - image: calculation-schedule
+            context: ./calculation-schedule-service
+            dockerfile: ./calculation-schedule-service/Dockerfile
+            target: runtime
+          - image: loan-origination
+            context: ./loan-origination-service
+            dockerfile: ./loan-origination-service/Dockerfile
+            target: runtime
+          - image: loan-servicing
+            context: ./loan-servicing-service
+            dockerfile: ./loan-servicing-service/Dockerfile
+            target: runtime
+          - image: loan-collection
+            context: ./loan-collection-service
+            dockerfile: ./loan-collection-service/Dockerfile
             target: runtime
     steps:
       - uses: actions/checkout@v4
@@ -88,10 +107,56 @@ jobs:
           target: ${{ matrix.target }}
           push: true
           tags: ghcr.io/${{ github.repository }}/${{ matrix.image }}:${{ needs.prepare.outputs.sha }}
-          build-args: |
-            NEXT_PUBLIC_API_URL=${{ vars.PUBLIC_API_URL }}
-            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.TURNSTILE_SITE_KEY }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          provenance: mode=max
+          sbom: true
+
+  build-web:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: admin-ui
+            environment: staging
+            context: ./admin-ui
+            dockerfile: ./admin-ui/Dockerfile
+          - app: portal-ui
+            environment: staging
+            context: ./portal-ui
+            dockerfile: ./portal-ui/Dockerfile
+          - app: admin-ui
+            environment: production
+            context: ./admin-ui
+            dockerfile: ./admin-ui/Dockerfile
+          - app: portal-ui
+            environment: production
+            context: ./portal-ui
+            dockerfile: ./portal-ui/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          target: runtime
+          push: true
+          tags: ghcr.io/${{ github.repository }}/${{ matrix.app }}:${{ needs.prepare.outputs.sha }}-${{ matrix.environment }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ matrix.environment == 'production' && vars.PRODUCTION_PUBLIC_API_URL || vars.STAGING_PUBLIC_API_URL }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ matrix.environment == 'production' && vars.PRODUCTION_TURNSTILE_SITE_KEY || vars.STAGING_TURNSTILE_SITE_KEY }}
+          cache-from: type=gha,scope=${{ matrix.app }}-${{ matrix.environment }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}-${{ matrix.environment }}
           provenance: mode=max
           sbom: true

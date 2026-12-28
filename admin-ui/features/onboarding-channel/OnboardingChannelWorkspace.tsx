@@ -29,7 +29,10 @@ export default function OnboardingChannelWorkspace({request,profile}:{request:Ch
     const [items,meta]=await Promise.all([request<Channel[]>(`/api/v1/admin/onboarding/channels${query}`),request<Metadata>('/api/v1/admin/onboarding/metadata')]);
     setChannels(items);setMetadata(meta);setNotice(null);
   }catch(error){setNotice({tone:'error',text:(error as Error).message});}finally{setBusy('');}},[request,tenantFilter]);
-  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>{void load();},0);
+    return()=>window.clearTimeout(timer);
+  },[load]);
   const openVersion=async(id:string)=>{setBusy('version');try{setVersion(await request<ChannelVersion>(`/api/v1/admin/onboarding/channels/versions/${id}`));setDirty(false);}catch(error){setNotice({tone:'error',text:(error as Error).message});}finally{setBusy('');}};
   const selectChannel=(channel:Channel)=>{setSelectedId(channel.id);const candidate=channel.versions[0];if(candidate)void openVersion(candidate.id);else setVersion(null);};
   const defaultCapabilities=()=>metadata.nodeTypes.map(node=>({nodeType:node.code,executionMode:serverNodes.has(node.code)?'SERVER_ONLY' as const:'DIRECT' as const,componentKey:serverNodes.has(node.code)?undefined:node.code.toLowerCase()}));

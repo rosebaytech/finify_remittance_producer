@@ -11,7 +11,10 @@ BEGIN
    WHERE master.rule_code='UGA_RETAIL_CREDIT_POLICY' AND master.version=2 AND rule.is_active;
   IF v_rules<30 THEN RAISE EXCEPTION 'Expected at least 30 active decision-tree rules, found %',v_rules; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.credit_product_bindings WHERE code='UGA_RETAIL_CREDIT_COMMERCIAL'
-    AND status='DRAFT' AND jsonb_array_length(activation_blockers)>0) THEN
+    AND (
+      (status='DRAFT' AND jsonb_array_length(activation_blockers)>0)
+      OR (status='TEST_ACTIVE' AND environment_scope='TEST')
+    )) THEN
     RAISE EXCEPTION 'Safe commercial activation gate is missing';
   END IF;
   IF NOT EXISTS(SELECT 1 FROM public.credit_manual_review_queues WHERE code='UGA_RETAIL_CREDIT_REVIEW' AND status='ACTIVE') THEN

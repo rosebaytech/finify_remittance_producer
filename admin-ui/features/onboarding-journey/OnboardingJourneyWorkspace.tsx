@@ -166,8 +166,12 @@ export default function OnboardingJourneyWorkspace({request,profile}:{
 
   const addNode=(type:NodeType,position?:{x:number;y:number})=>{
     if(!editable)return;
-    const meta=palette.find((item)=>item.type===type)!;nextNodeId.current+=1;
-    const key=`${type.toLowerCase()}_${Date.now().toString(36)}_${nextNodeId.current}`;
+    const meta=palette.find((item)=>item.type===type)!;
+    let key='';
+    do{
+      nextNodeId.current+=1;
+      key=`${type.toLowerCase()}_${nextNodeId.current}`;
+    }while(graph.nodes.some((node)=>node.key===key));
     const node:GraphNode={key,type,name:meta.label,configuration:{...meta.defaults},
       position:position||{x:300+graph.nodes.length*32,y:80+(graph.nodes.length%4)*130}};
     changeGraph((current)=>{

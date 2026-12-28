@@ -23,7 +23,17 @@ BEGIN
   IF (SELECT count(*) FROM onboarding.node_type_catalogue) < 15 THEN
     RAISE EXCEPTION 'Onboarding node catalogue was not seeded';
   END IF;
-  IF (SELECT count(*) FROM public.admin_permissions WHERE code LIKE 'onboarding_%') <> 9 THEN
+  IF (SELECT count(*) FROM public.admin_permissions WHERE code IN (
+    'onboarding_journeys.read',
+    'onboarding_journeys.make',
+    'onboarding_journeys.check',
+    'onboarding_journeys.simulate',
+    'onboarding_instances.read',
+    'onboarding_instances.operate',
+    'onboarding_instances.review',
+    'onboarding_sensitive_data.read',
+    'onboarding_configuration.manage'
+  )) <> 9 THEN
     RAISE EXCEPTION 'Onboarding permissions were not provisioned';
   END IF;
 END $$;

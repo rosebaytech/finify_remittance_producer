@@ -1,6 +1,7 @@
 name: Finify CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -45,6 +46,37 @@ jobs:
             directory: credit-rule-service
           - name: KYC service
             directory: kyc-service
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  loan-services:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Lender product service
+            directory: lender-product-service
+          - name: Calculation schedule service
+            directory: calculation-schedule-service
+          - name: Loan origination service
+            directory: loan-origination-service
+          - name: Loan servicing service
+            directory: loan-servicing-service
+          - name: Loan collection service
+            directory: loan-collection-service
     defaults:
       run:
         working-directory: ${{ matrix.directory }}
@@ -159,9 +191,12 @@ jobs:
     env:
       FINIFY_IMAGE_REGISTRY: ghcr.io/example/finify
       FINIFY_IMAGE_TAG: ci
+      FINIFY_UI_IMAGE_TAG: ci-production
       ADMIN_SITE_URL: https://admin.example.test
       PORTAL_SITE_URL: https://portal.example.test
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose -f compose.yaml -f compose.local.yaml config --quiet
-      - run: docker compose -f compose.yaml -f compose.prod.yaml config --quiet
+      - name: Validate local stack
+        run: docker compose -f compose.yaml -f compose.loan-management.yaml -f compose.local.yaml config --quiet
+      - name: Validate production stack
+        run: docker compose -f compose.yaml -f compose.loan-management.yaml -f compose.prod.yaml config --quiet

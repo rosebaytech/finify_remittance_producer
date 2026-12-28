@@ -6,14 +6,16 @@ environment-approved deployment.
 ## Pipeline
 
 1. `Finify CI` runs on every pull request and every push to `main`. It builds and
-   tests each Node service, compiles both UIs, checks the KYC OCR module, applies
+   tests every core and Loan Management Node service, compiles both UIs, checks the KYC OCR module, applies
    every database migration twice, runs all migration verification scripts, and
    validates local and production Compose configuration.
 2. `Security scanning` runs CodeQL for JavaScript/TypeScript and Python. Pull
    requests also receive a high-severity dependency review.
-3. `Publish release images` runs only after `Finify CI` succeeds on `main`. It
-   publishes one image per production service to GHCR, tagged with the complete
-   commit SHA. Each image includes an SBOM and signed GitHub provenance.
+3. `Publish release images` runs only after a push-triggered `Finify CI` succeeds on `main`. It
+   publishes service images to GHCR with the complete commit SHA and publishes
+   separate UI images as `<commit-sha>-staging` and
+   `<commit-sha>-production`. A manual dispatch cannot bypass CI. Each image
+   includes an SBOM and signed GitHub provenance.
 4. `Deploy Finify` is manual and protected by the selected GitHub environment.
    It installs the production manifests on the target host, applies forward-only
    migrations with an advisory lock, starts the exact SHA-tagged images, waits
@@ -23,8 +25,16 @@ The mock merchant simulator is disabled by the production Compose override.
 
 ## Repository variables
 
-- `PUBLIC_API_URL`: HTTPS Kong URL ending in `/finify`; embedded into both UIs.
-- `TURNSTILE_SITE_KEY`: public Cloudflare Turnstile site key.
+- `STAGING_PUBLIC_API_URL`: staging HTTPS Kong URL ending in `/finify`.
+- `PRODUCTION_PUBLIC_API_URL`: production HTTPS Kong URL ending in `/finify`.
+- `STAGING_TURNSTILE_SITE_KEY`: public staging Cloudflare Turnstile site key.
+- `PRODUCTION_TURNSTILE_SITE_KEY`: public production Cloudflare Turnstile site key.
+
+Set these under **Settings > Secrets and variables > Actions > Variables**.
+The matching API URL is compiled into each environment-specific browser image,
+tagged `<commit-sha>-staging` or `<commit-sha>-production`. The deployment
+workflow selects the correct tag automatically. These URLs must be reachable
+from users' devices; do not use `localhost` in a release build.
 
 ## Environment configuration
 
@@ -45,6 +55,11 @@ Secrets:
 - `DEPLOY_KNOWN_HOSTS`: pinned `ssh-keyscan` output reviewed out of band.
 - `GHCR_PULL_TOKEN`: read-only token with `read:packages`.
 
+Also enable **Settings > Security > Advanced Security > Dependency graph** so
+the pull-request dependency review can run. No deployment secret is required by
+CI or image publication; deployment credentials are read only from the selected
+protected environment.
+
 The deployment host must already contain a root-owned `.env` at `DEPLOY_PATH`
 with `NODE_MODE=production`, production database connectivity, TLS-facing URLs,
 and all mandatory Finify secrets. The workflow never copies or modifies `.env`.
@@ -56,6 +71,7 @@ approvals, and require these checks:
 
 - `Producer API`
 - all service jobs under `Finify CI`
+- all five Loan Management service jobs
 - `Admin UI`
 - `Customer portal`
 - `Database migrations`
@@ -65,6 +81,29 @@ approvals, and require these checks:
 ## Release and rollback
 
 Deploy the full commit SHA displayed by `Publish release images`. To roll back
-application containers, dispatch `Deploy Finify` with a previously healthy SHA.
+application containers, dispatch `Deploy Finify` with a previously healthy SHA;
+the workflow automatically selects the matching environment-specific UI tag.
 Database migrations are forward-only and are not automatically reversed; schema
 changes must remain backward compatible with the preceding application release.
+
+## Deployment host `.env`
+
+The host `.env` is deliberately outside GitHub. In addition to database, Redis,
+Kafka, MinIO and security settings, configure the Loan Management service keys:
+
+- `LENDER_PRODUCT_ADMIN_API_KEY`
+- `CALCULATION_API_KEY`
+- `ORIGINATION_API_KEY`
+- `ORIGINATION_IDENTITY_HASH_KEY`
+- `SERVICING_API_KEY`
+- `COLLECTION_API_KEY`
+- `CREDIT_RULE_EVALUATION_API_KEY`
+
+Keep `ADMIN_SITE_URL`, `PORTAL_SITE_URL`, CORS origins and all public callback
+URLs aligned with the selected environment. Never commit this `.env` file.
+
+## Dependency updates
+
+Dependabot groups only patch and minor npm updates. Major upgrades remain
+separate pull requests because framework, TypeScript, Redis and database-driver
+major versions require migration work and full regression testing.

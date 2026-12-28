@@ -31,13 +31,15 @@ BEGIN
     RAISE EXCEPTION 'Default OTP policy is not active';
   END IF;
 
+  -- Migration 052 legitimately promotes these governed baselines. Verify their
+  -- identity here and leave lifecycle-state assertions to migration 052.
   IF NOT EXISTS (SELECT 1 FROM public.credit_score_providers
-    WHERE code='FINIFY_SCORE_MODEL_UGA_V1' AND NOT is_active) THEN
-    RAISE EXCEPTION 'Draft score-provider baseline is missing or incorrectly active';
+    WHERE code='FINIFY_SCORE_MODEL_UGA_V1') THEN
+    RAISE EXCEPTION 'Governed score-provider baseline is missing';
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM public.credit_master_rules
-    WHERE rule_code='UGA_RETAIL_CREDIT_POLICY' AND version=1 AND status='DRAFT') THEN
-    RAISE EXCEPTION 'Draft credit policy baseline is missing or incorrectly active';
+    WHERE rule_code='UGA_RETAIL_CREDIT_POLICY' AND version=1) THEN
+    RAISE EXCEPTION 'Governed credit policy baseline is missing';
   END IF;
 END $$;

@@ -1,10 +1,11 @@
 #!/usr/bin/env sh
 set -eu
 
-compose_files="-f compose.yaml -f compose.prod.yaml"
+compose_files="-f compose.yaml -f compose.loan-management.yaml -f compose.prod.yaml"
 
 : "${FINIFY_IMAGE_REGISTRY:?FINIFY_IMAGE_REGISTRY is required}"
 : "${FINIFY_IMAGE_TAG:?FINIFY_IMAGE_TAG is required}"
+: "${FINIFY_UI_IMAGE_TAG:?FINIFY_UI_IMAGE_TAG is required}"
 
 case "$FINIFY_IMAGE_REGISTRY" in
   ghcr.io/*) ;;
@@ -13,6 +14,10 @@ esac
 
 case "$FINIFY_IMAGE_TAG" in
   *[!A-Za-z0-9._-]*|'') echo "FINIFY_IMAGE_TAG contains unsupported characters" >&2; exit 1 ;;
+esac
+
+case "$FINIFY_UI_IMAGE_TAG" in
+  *[!A-Za-z0-9._-]*|'') echo "FINIFY_UI_IMAGE_TAG contains unsupported characters" >&2; exit 1 ;;
 esac
 
 if [ ! -f .env ]; then

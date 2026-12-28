@@ -32,13 +32,43 @@ services:
   kyc-ocr:
     image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/kyc-ocr:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
 
+  lender-product:
+    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/lender-product:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
+    environment:
+      NODE_MODE: production
+      NODE_ENV: production
+
+  calculation-schedule:
+    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/calculation-schedule:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
+    environment:
+      NODE_MODE: production
+      NODE_ENV: production
+
+  loan-origination:
+    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/loan-origination:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
+    environment:
+      NODE_MODE: production
+      NODE_ENV: production
+
+  loan-servicing:
+    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/loan-servicing:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
+    environment:
+      NODE_MODE: production
+      NODE_ENV: production
+
+  loan-collection:
+    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/loan-collection:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
+    environment:
+      NODE_MODE: production
+      NODE_ENV: production
+
   admin-ui:
-    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/admin-ui:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
+    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/admin-ui:${FINIFY_UI_IMAGE_TAG:?Set FINIFY_UI_IMAGE_TAG}
     environment:
       NEXT_PUBLIC_SITE_URL: ${ADMIN_SITE_URL:?Set ADMIN_SITE_URL}
 
   portal-ui:
-    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/portal-ui:${FINIFY_IMAGE_TAG:?Set FINIFY_IMAGE_TAG}
+    image: ${FINIFY_IMAGE_REGISTRY:?Set FINIFY_IMAGE_REGISTRY}/portal-ui:${FINIFY_UI_IMAGE_TAG:?Set FINIFY_UI_IMAGE_TAG}
     environment:
       NEXT_PUBLIC_SITE_URL: ${PORTAL_SITE_URL:?Set PORTAL_SITE_URL}
 

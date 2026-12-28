@@ -33,6 +33,23 @@ ON CONFLICT ("Wallet_MSISDN") DO UPDATE SET
   owner_type = EXCLUDED.owner_type,
   wallet_purpose = EXCLUDED.wallet_purpose;
 
+-- The two-leg path always posts through the platform reserve wallet. The
+-- legacy CI baseline defines its wallet type but deliberately contains no
+-- operational wallet data, so create a rollback-only reserve fixture here.
+INSERT INTO public."SW_TBL_WALLET" (
+  "Wallet_MSISDN", "Wallet_Code", "Amount", "Status", is_default, "Account_code",
+  currency, owner_msisdn, owner_type, wallet_purpose
+) VALUES (
+  9800000105, 105, 0.00, 0, false, '00000000-0000-0000-0000-000000000105',
+  'BDT', 9800000105, 'SYSTEM', 'SYSTEM'
+)
+ON CONFLICT ("Wallet_MSISDN") DO UPDATE SET
+  "Status" = 0,
+  currency = EXCLUDED.currency,
+  owner_msisdn = EXCLUDED.owner_msisdn,
+  owner_type = EXCLUDED.owner_type,
+  wallet_purpose = EXCLUDED.wallet_purpose;
+
 INSERT INTO public."SW_TBL_TRANSACTION_REQUEST" (
   "Transaction_ID", "Keyword", "Source_Wallet_ID", "Dest_Wallet_ID",
   "Amount", "Transaction_Fee", "Transaction_Comm", "Transaction_Status",
