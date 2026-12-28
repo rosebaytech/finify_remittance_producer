@@ -75,7 +75,7 @@
     "winston-transport": "^4.9.0"
   },
   "devDependencies": {
-    "@nestjs/cli": "^11.0.10",
+    "@nestjs/cli": "^12.1.0",
     "@nestjs/schematics": "^11.0.7",
     "@nestjs/testing": "^11.1.6",
     "@types/express": "^5.0.3",
